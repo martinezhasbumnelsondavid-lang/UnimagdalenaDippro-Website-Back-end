@@ -1,4 +1,5 @@
 ﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
 
 namespace dippro_website_backEnd.Models
 {
@@ -8,19 +9,13 @@ namespace dippro_website_backEnd.Models
         public int Id { get; set; }
 
         [Required]
-        [MaxLength(150)]
-        public string Name { get; set; } = string.Empty;
+        public int StudentId { get; set; }
 
         [Required]
-        [MaxLength(150)]
-        public string Program { get; set; } = string.Empty;
+        public int ProgramaRequeridoId { get; set; }
 
         [Required]
-        [MaxLength(150)]
-        public string Company { get; set; } = string.Empty;
-
-        [MaxLength(150)]
-        public string? Location { get; set; }
+        public int TestimonyCompanyId { get; set; }
 
         [MaxLength(100)]
         public string? Duration { get; set; }
@@ -30,21 +25,23 @@ namespace dippro_website_backEnd.Models
 
         public string? FullText { get; set; }
 
-        public string? Achievements { get; set; } 
-        public string? Recommendations { get; set; }
+        public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
-        public string? LinkedinUrl { get; set; }
-        public string? Email { get; set; }
+        public DateTime? UpdatedAt { get; set; }
+        
+        [ForeignKey("StudentId")]
+        public Student Student { get; set; } = null!;
 
-        public string? CompanyWebsite { get; set; }
-        
-        public string? ProfileImageUrl { get; set; }
-        
-        public string? VideoUrl { get; set; }
-        
-        public string? VideoThumbnailUrl { get; set; }
-        
-        public string? GalleryImages { get; set; }
+        [ForeignKey("ProgramaRequeridoId")]
+        public ProgramaRequerido ProgramaRequerido { get; set; } = null!;
+
+        [ForeignKey("TestimonyCompanyId")]
+        public TestimonyCompany TestimonyCompany { get; set; } = null!;
+
+        public ICollection<StudentTestimonyVideo> Videos { get; set; } = new List<StudentTestimonyVideo>();
+        public ICollection<StudentTestimonyGalleryImage> GalleryImages { get; set; } = new List<StudentTestimonyGalleryImage>();
+        public ICollection<StudentTestimonyAchievement> Achievements { get; set; } = new List<StudentTestimonyAchievement>();
+        public ICollection<StudentTestimonyRecommendation> Recommendations { get; set; } = new List<StudentTestimonyRecommendation>();
     }
 }
 

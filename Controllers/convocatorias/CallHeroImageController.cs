@@ -1,7 +1,9 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using dippro_website_backEnd.Data;
+using dippro_website_backEnd.DTOs.Shared.HeroImages;
 using dippro_website_backEnd.Models;
+using dippro_website_backEnd.Services.Interfaces.Shared.HeroImages;
 
 namespace dippro_website_backEnd.Controllers
 {
@@ -9,51 +11,37 @@ namespace dippro_website_backEnd.Controllers
     [Route("api/[controller]")]
     public class CallHeroImageController : ControllerBase
     {
-        private readonly SliderDbContext _context;
-        private readonly IWebHostEnvironment _hostingEnvironment;
+        private readonly IHeroImageService _service;
         
-        public CallHeroImageController(SliderDbContext context, IWebHostEnvironment hostingEnvironment)
+        public CallHeroImageController(IHeroImageService service)
         {
-            _context = context;
-            _hostingEnvironment = hostingEnvironment;
-        }
-        
-        private string GetFilePath(string fileName)
-        {
-            return Path.Combine(_hostingEnvironment.WebRootPath, "uploads", "call-hero-images", fileName);
-        }
-        
-        private void DeleteOldFile(string relativePath)
-        {
-            if (!string.IsNullOrEmpty(relativePath) && relativePath != "/")
-            {
-                var fullPath = Path.Combine(_hostingEnvironment.WebRootPath, relativePath.TrimStart('/'));
-                if (System.IO.File.Exists(fullPath))
-                {
-                    System.IO.File.Delete(fullPath);
-                }
-            }
+            _service = service;
         }
         
         // GET: api/CallHeroImage
         [HttpGet]
-        public async Task<ActionResult<CallHeroImage>> GetImage()
+        public async Task<ActionResult<HeroImageResponseDTO>> GetImage()
         {
-            var image = await _context.CallHeroImage.FirstOrDefaultAsync(i => i.Id == 1);
+            var image = await _service.GetByTypeAsync(HeroImageType.Convocatorias);
 
             if (image == null)
             {
-                // Si no existe, creamos un registro vacío
-                image = new CallHeroImage();
-                _context.CallHeroImage.Add(image);
-                await _context.SaveChangesAsync();
+                return Ok(new HeroImageResponseDTO
+                {
+                    Id = 1,
+                    Type = HeroImageType.Convocatorias,
+                    ImageUrl = string.Empty,
+                    Title = null,
+                    Order = null
+                });
             }
 
-            return image;
+            return Ok(image);
         }
         
         // POST: api/CallHeroImage/update/1
         [HttpPost("update/{id}")]
+        [Authorize(Roles = "SuperAdmin")]
         public async Task<IActionResult> UploadImage(int id, [FromForm] IFormFile file)
         {
             if (id != 1)
@@ -66,40 +54,28 @@ namespace dippro_website_backEnd.Controllers
                 return BadRequest("No se ha proporcionado ningún archivo.");
             }
             
-            var imageRecord = await _context.CallHeroImage.FirstOrDefaultAsync(i => i.Id == 1);
-            if (imageRecord == null)
+            var existing = await _service.GetByTypeAsync(HeroImageType.Convocatorias);
+            
+            if (existing == null)
             {
-                imageRecord = new CallHeroImage();
-                _context.CallHeroImage.Add(imageRecord);
+                var createDto = new HeroImageCreateDTO
+                {
+                    Type = HeroImageType.Convocatorias
+                };
+                var created = await _service.CreateAsync(createDto, file);
+                return Ok(new { ImageUrl = created.ImageUrl });
             }
-            
-            DeleteOldFile(imageRecord.ImageUrl);
-            
-            var uploadPath = Path.Combine(_hostingEnvironment.WebRootPath, "uploads", "call-hero-images");
-            if (!Directory.Exists(uploadPath))
+            else
             {
-                Directory.CreateDirectory(uploadPath);
+                var updateDto = new HeroImageUpdateDTO();
+                var updated = await _service.UpdateAsync(existing.Id, updateDto, file);
+                return Ok(new { ImageUrl = updated!.ImageUrl });
             }
-            
-            var fileExtension = Path.GetExtension(file.FileName).ToLowerInvariant();
-            var fileName = $"{Guid.NewGuid()}{fileExtension}";
-            var fullPath = GetFilePath(fileName);
-
-            using (var stream = new FileStream(fullPath, FileMode.Create))
-            {
-                await file.CopyToAsync(stream);
-            }
-            
-            imageRecord.ImageUrl = $"/uploads/call-hero-images/{fileName}";
-            
-            _context.Entry(imageRecord).State = EntityState.Modified;
-            await _context.SaveChangesAsync();
-
-            return Ok(new { ImageUrl = imageRecord.ImageUrl });
         }
         
         // DELETE: api/CallHeroImage/delete/1
         [HttpDelete("delete/{id}")]
+        [Authorize(Roles = "SuperAdmin")]
         public async Task<IActionResult> DeleteImage(int id)
         {
             if (id != 1)
@@ -107,18 +83,17 @@ namespace dippro_website_backEnd.Controllers
                 return BadRequest("Solo se puede eliminar el registro de imagen de fondo con Id=1.");
             }
             
-            var imageRecord = await _context.CallHeroImage.FirstOrDefaultAsync(i => i.Id == 1);
+            var existing = await _service.GetByTypeAsync(HeroImageType.Convocatorias);
             
-            if (imageRecord == null || string.IsNullOrEmpty(imageRecord.ImageUrl))
+            if (existing == null || string.IsNullOrEmpty(existing.ImageUrl))
             {
                 return NotFound("No hay imagen de fondo configurada para eliminar.");
             }
             
-            DeleteOldFile(imageRecord.ImageUrl);
-            
-            imageRecord.ImageUrl = string.Empty;
-            _context.Entry(imageRecord).State = EntityState.Modified;
-            await _context.SaveChangesAsync();
+            // En lugar de eliminar, limpiamos la URL
+            var cleared = await _service.ClearImageUrlAsync(existing.Id);
+            if (cleared == null)
+                return NotFound("No se encontró la imagen.");
             
             return NoContent();
         }

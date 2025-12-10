@@ -1,0 +1,269 @@
+@startuml Diagrama_Despliegue_DIPPRO
+!theme plain
+skinparam componentStyle rectangle
+skinparam linetype ortho
+skinparam roundcorner 10
+skinparam shadowing false
+
+title Diagrama de Despliegue - Sistema DIPPRO Website
+
+' ============================================
+' NODO: CLIENTE (Navegadores)
+' ============================================
+
+node "Cliente" as Client {
+    component "Navegador Web" as Browser
+}
+
+note right of Browser
+    Navegadores soportados:
+    - Chrome
+    - Firefox
+    - Edge
+    - Safari
+end note
+
+' ============================================
+' NODO: CDN/HOSTING (Frontend)
+' ============================================
+
+node "Vercel Cloud Platform" as Vercel {
+    component "Aplicación React" as ReactApp
+    component "Static Assets" as StaticAssets
+}
+
+note right of ReactApp
+    Tecnología: React.js
+    Build: Next.js / Vite
+    Despliegue: Automático desde Git
+    Dominio: 
+    - dippro-website-*.vercel.app
+    - (Producción)
+end note
+
+note right of StaticAssets
+    Archivos estáticos:
+    - CSS
+    - JavaScript
+    - Imágenes
+    - Fuentes
+end note
+
+' ============================================
+' NODO: SERVIDOR WEB (Backend)
+' ============================================
+
+node "Servidor Web ASP.NET Core" as WebServer {
+    component "ASP.NET Core Runtime" as Runtime
+    component "Aplicación Backend" as BackendApp {
+        component "Controllers" as Controllers
+        component "Services" as Services
+        component "Middleware" as Middleware
+        component "AutoMapper" as AutoMapper
+    }
+    component "Entity Framework Core" as EF
+    component "Sistema de Archivos" as FileSystem {
+        folder "wwwroot/uploads/" as Uploads {
+            folder "resume-submissions/" as Resumes
+            folder "studentTestimonies/" as StudentPhotos
+            folder "slider/" as Slider
+            folder "team/" as Team
+            folder "ally-companies/" as Companies
+        }
+    }
+    database "Application Logs" as AppLogs
+}
+
+note right of Runtime
+    Versión: .NET 9.0
+    Runtime: ASP.NET Core
+    Kestrel Web Server
+end note
+
+note right of BackendApp
+    Componentes:
+    - 25+ Controllers API REST
+    - 30+ Services
+    - Middleware de Seguridad
+    - AutoMapper para DTOs
+end note
+
+note right of EF
+    ORM: Entity Framework Core 8.0
+    Connection Pooling: 128
+    Migrations: Automáticas
+end note
+
+note right of FileSystem
+    Almacenamiento local:
+    - CVs (PDF)
+    - Imágenes (PNG, JPG, WEBP)
+    - Videos (MP4)
+    - Documentos (PDF, XLSX)
+end note
+
+note right of AppLogs
+    Logs de aplicación:
+    - Eventos de sistema
+    - Errores
+    - Warnings
+    - Información
+end note
+
+' ============================================
+' NODO: BASE DE DATOS
+' ============================================
+
+node "Servidor de Base de Datos" as DBServer {
+    database "SQL Server" as SQLServer {
+        component "SliderDB" as Database
+        component "Backup System" as Backup
+    }
+}
+
+note right of Database
+    Base de datos:
+    - ~50 tablas
+    - Connection Pooling
+    - Transacciones ACID
+    - Índices optimizados
+end note
+
+note right of Backup
+    Sistema de respaldo:
+    - Backups automáticos
+    - Retención configurada
+end note
+
+' ============================================
+' NODO: SERVICIOS EXTERNOS
+' ============================================
+
+node "Infraestructura Unimagdalena" as UnimagInfra {
+    component "API Unimagdalena" as UnimagAPI
+}
+
+note right of UnimagAPI
+    API REST Externa:
+    - Validación de credenciales
+    - Directorio Activo
+    - Endpoint:
+    api-servicios.unimagdalena.edu.co
+end note
+
+' ============================================
+' NODO: RED/INTERNET
+' ============================================
+
+cloud "Internet" as Internet
+
+note right of Internet
+    Conexiones:
+    - HTTPS (443)
+    - HTTP (80)
+    - Red interna universidad
+end note
+
+' ============================================
+' CONEXIONES ENTRE NODOS
+' ============================================
+
+' Cliente -> Frontend
+Client --> Internet : "HTTPS"
+Internet --> Vercel : "HTTPS\n(443)"
+Browser --> ReactApp : "Navegación"
+
+' Frontend -> Backend
+ReactApp --> Internet : "HTTPS API Calls"
+Internet --> WebServer : "HTTPS REST\n(443)"
+ReactApp ..> StaticAssets : "Carga recursos"
+
+' Backend -> Base de Datos
+BackendApp --> EF : "LINQ Queries"
+EF --> Internet : "SQL/TCP\n(1433)"
+Internet --> DBServer : "SQL Connection"
+EF --> SQLServer : "Connection Pool\n(128 conexiones)"
+BackendApp --> Database : "Transacciones SQL"
+
+' Backend -> File System
+BackendApp --> FileSystem : "File I/O"
+Services --> Uploads : "Escribe archivos"
+BackendApp --> AppLogs : "Escribe logs"
+
+' Backend -> API Externa
+BackendApp --> Internet : "HTTP Client"
+Internet --> UnimagInfra : "HTTPS\n(443)"
+Services --> UnimagAPI : "POST /api/auth/login\n/directorio-activo"
+
+' Base de Datos -> Backup
+SQLServer --> Backup : "Backup automático"
+
+' ============================================
+' CONFIGURACIONES Y PROTOCOLOS
+' ============================================
+
+note top of Vercel
+    Configuración:
+    - CORS habilitado
+    - HTTPS forzado
+    - CDN global
+    - Auto-scaling
+end note
+
+note top of WebServer
+    Configuración:
+    - Kestrel Web Server
+    - HTTPS Redirection
+    - CORS Policy
+    - Security Headers
+    - Connection Pooling (128)
+    - Environment: Production
+end note
+
+note top of DBServer
+    Configuración:
+    - SQL Server 2019+
+    - Port: 1433
+    - Authentication: SQL Server
+    - Backup: Automático diario
+    - Replication: Opcional
+end note
+
+note top of UnimagInfra
+    Configuración:
+    - Timeout: 10 segundos
+    - Retry Attempts: 3
+    - Protocol: HTTPS
+end note
+
+' ============================================
+' FLUJOS DE DATOS PRINCIPALES
+' ============================================
+
+note right of ReactApp
+    Flujos:
+    1. Usuario accede a aplicación
+    2. React carga desde CDN
+    3. Realiza peticiones API
+    4. Muestra datos al usuario
+end note
+
+note right of BackendApp
+    Flujos:
+    1. Recibe peticiones HTTPS
+    2. Procesa mediante Controllers
+    3. Ejecuta lógica en Services
+    4. Accede a datos via EF
+    5. Retorna respuestas JSON
+end note
+
+note right of Database
+    Operaciones:
+    - SELECT (consultas)
+    - INSERT (creación)
+    - UPDATE (actualización)
+    - DELETE (eliminación)
+    - Transacciones ACID
+end note
+
+@enduml

@@ -1,0 +1,559 @@
+@startuml Modelo_Base_Datos_DIPPRO
+!theme plain
+skinparam linetype ortho
+skinparam roundcorner 10
+skinparam shadowing false
+
+title Modelo de Persistencia de Datos - DIPPRO Website
+
+' ============================================
+' MÓDULO 1: CONVOCATORIAS
+' ============================================
+
+entity "Company" as Company {
+  * Id : INT <<PK>>
+  --
+  * Name : NVARCHAR(200)
+  CreatedAt : DATETIME2
+}
+
+entity "Convocatoria" as Convocatoria {
+  * Id : INT <<PK>>
+  --
+  * Title : NVARCHAR(300)
+  * CompanyId : INT <<FK>>
+  Type : NVARCHAR(100)
+  * Status : NVARCHAR(50)
+  * StartDate : DATETIME2
+  * EndDate : DATETIME2
+  Location : NVARCHAR(200)
+  Vacancies : INT
+  Description : NVARCHAR(MAX)
+  Modality : NVARCHAR(100)
+  Duration : NVARCHAR(100)
+  ModalidadVinculacion : NVARCHAR(100)
+  RemuneracionEconomica : NVARCHAR(200)
+  PerfilProfesionalRequerido : NVARCHAR(MAX)
+  ModalidadTrabajo : NVARCHAR(50)
+  TipoPostulacion : NVARCHAR(50)
+  EnlacePostulacion : NVARCHAR(500)
+  PerfilVacante : NVARCHAR(200)
+  Urgency : NVARCHAR(50)
+  Featured : BIT
+  CreatedAt : DATETIME2
+  UpdatedAt : DATETIME2
+}
+
+entity "ConvocatoriaRequirement" as ConvReq {
+  * Id : INT <<PK>>
+  --
+  * ConvocatoriaId : INT <<FK>>
+  Description : NVARCHAR(MAX)
+}
+
+entity "ConvocatoriaActividad" as ConvAct {
+  * Id : INT <<PK>>
+  --
+  * ConvocatoriaId : INT <<FK>>
+  Description : NVARCHAR(MAX)
+}
+
+entity "ConvocatoriaRequisitoVacante" as ConvReqVac {
+  * Id : INT <<PK>>
+  --
+  * ConvocatoriaId : INT <<FK>>
+  Description : NVARCHAR(MAX)
+}
+
+entity "ConvocatoriaPasoPostulacion" as ConvPaso {
+  * Id : INT <<PK>>
+  --
+  * ConvocatoriaId : INT <<FK>>
+  StepNumber : INT
+  Description : NVARCHAR(MAX)
+}
+
+entity "ProgramaRequerido" as ProgReq {
+  * Id : INT <<PK>>
+  --
+  * FacultyId : INT <<FK>>
+  * Name : NVARCHAR(200)
+}
+
+entity "ConvocatoriaProgramaRequerido" as ConvProgReq {
+  * Id : INT <<PK>>
+  --
+  * ConvocatoriaId : INT <<FK>>
+  * ProgramaRequeridoId : INT <<FK>>
+}
+
+entity "ResumeSubmission" as Resume {
+  * Id : INT <<PK>>
+  --
+  * ConvocatoriaId : INT <<FK>>
+  * StudentName : NVARCHAR(200)
+  StudentCode : NVARCHAR(50)
+  IdentificationNumber : NVARCHAR(50)
+  * ResumeFilePath : NVARCHAR(500)
+  CreatedAt : DATETIME2
+  UpdatedAt : DATETIME2
+}
+
+' Relaciones Convocatorias
+Company ||--o{ Convocatoria : "tiene"
+Convocatoria ||--o{ ConvReq : "tiene"
+Convocatoria ||--o{ ConvAct : "tiene"
+Convocatoria ||--o{ ConvReqVac : "tiene"
+Convocatoria ||--o{ ConvPaso : "tiene"
+Convocatoria }o--o{ ProgReq : "requiere\n(ConvocatoriaProgramaRequerido)"
+Convocatoria ||--o{ Resume : "recibe"
+
+' ============================================
+' MÓDULO 2: ESTUDIANTES Y TESTIMONIOS
+' ============================================
+
+entity "Student" as Student {
+  * Id : INT <<PK>>
+  --
+  * Name : NVARCHAR(200)
+  StudentCode : NVARCHAR(50)
+  Email : NVARCHAR(200)
+  PhotoUrl : NVARCHAR(500)
+}
+
+entity "TestimonyCompany" as TestComp {
+  * Id : INT <<PK>>
+  --
+  * Name : NVARCHAR(200)
+  LogoUrl : NVARCHAR(500)
+}
+
+entity "StudentTestimony" as StuTest {
+  * Id : INT <<PK>>
+  --
+  * StudentId : INT <<FK>>
+  * ProgramaRequeridoId : INT <<FK>>
+  * TestimonyCompanyId : INT <<FK>>
+  Duration : NVARCHAR(100)
+  ShortText : NVARCHAR(300)
+  FullText : NVARCHAR(MAX)
+  CreatedAt : DATETIME2
+  UpdatedAt : DATETIME2
+}
+
+entity "StudentTestimonyVideo" as StuTestVid {
+  * Id : INT <<PK>>
+  --
+  * StudentTestimonyId : INT <<FK>>
+  * VideoUrl : NVARCHAR(500)
+  ThumbnailUrl : NVARCHAR(500)
+}
+
+entity "StudentTestimonyGalleryImage" as StuTestImg {
+  * Id : INT <<PK>>
+  --
+  * StudentTestimonyId : INT <<FK>>
+  * ImageUrl : NVARCHAR(500)
+}
+
+entity "StudentTestimonyAchievement" as StuTestAch {
+  * Id : INT <<PK>>
+  --
+  * StudentTestimonyId : INT <<FK>>
+  Description : NVARCHAR(MAX)
+}
+
+entity "StudentTestimonyRecommendation" as StuTestRec {
+  * Id : INT <<PK>>
+  --
+  * StudentTestimonyId : INT <<FK>>
+  Description : NVARCHAR(MAX)
+}
+
+' Relaciones Estudiantes
+Student ||--o{ StuTest : "tiene"
+ProgReq ||--o{ StuTest : "requiere"
+TestComp ||--o{ StuTest : "menciona"
+StuTest ||--o{ StuTestVid : "tiene"
+StuTest ||--o{ StuTestImg : "tiene"
+StuTest ||--o{ StuTestAch : "tiene"
+StuTest ||--o{ StuTestRec : "tiene"
+
+' ============================================
+' MÓDULO 3: AUTENTICACIÓN
+' ============================================
+
+entity "User" as User {
+  * Id : INT <<PK>>
+  --
+  * Username : NVARCHAR(200) <<UNIQUE>>
+  * Email : NVARCHAR(200)
+  IsActive : BIT
+  CreatedAt : DATETIME2
+  LastLoginAt : DATETIME2
+  FailedLoginAttempts : INT
+  LockedUntil : DATETIME2
+  RefreshTokenHash : NVARCHAR(500)
+  RefreshTokenExpiry : DATETIME2
+}
+
+entity "Role" as Role {
+  * Id : INT <<PK>>
+  --
+  * Name : NVARCHAR(100) <<UNIQUE>>
+  Description : NVARCHAR(500)
+}
+
+entity "Permission" as Permission {
+  * Id : INT <<PK>>
+  --
+  * Name : NVARCHAR(100) <<UNIQUE>>
+  Description : NVARCHAR(500)
+}
+
+entity "UserRole" as UserRole {
+  * Id : INT <<PK>>
+  --
+  * UserId : INT <<FK>>
+  * RoleId : INT <<FK>>
+}
+
+entity "RolePermission" as RolePerm {
+  * Id : INT <<PK>>
+  --
+  * RoleId : INT <<FK>>
+  * PermissionId : INT <<FK>>
+}
+
+entity "LoginAuditLog" as LoginLog {
+  * Id : INT <<PK>>
+  --
+  UserId : INT <<FK>>
+  * Username : NVARCHAR(200)
+  * IpAddress : NVARCHAR(50)
+  UserAgent : NVARCHAR(500)
+  Success : BIT
+  FailureReason : NVARCHAR(500)
+  * Timestamp : DATETIME2
+}
+
+' Relaciones Autenticación
+User }o--o{ Role : "tiene\n(UserRole)"
+Role }o--o{ Permission : "tiene\n(RolePermission)"
+User ||--o{ LoginLog : "genera"
+
+' ============================================
+' MÓDULO 4: PROGRAMAS ACADÉMICOS
+' ============================================
+
+entity "Faculty" as Faculty {
+  * Id : INT <<PK>>
+  --
+  * Name : NVARCHAR(150)
+}
+
+entity "AcademicProgram" as AcadProg {
+  * Id : INT <<PK>>
+  --
+  * Name : NVARCHAR(150)
+  * FacultyId : INT <<FK>>
+  * SniesCode : NVARCHAR(20)
+  FeaturedProgram : BIT
+  IsHighQualityAccredited : BIT
+  IsRequestableViaGedoprac : BIT
+  * Description : NVARCHAR(MAX)
+  * Mission : NVARCHAR(MAX)
+  * ProfessionalProfile : NVARCHAR(MAX)
+}
+
+entity "QualifiedRegistry" as QualReg {
+  * Id : INT <<PK>>
+  --
+  * AcademicProgramId : INT <<FK>> <<UNIQUE>>
+  RegistryNumber : NVARCHAR(100)
+  Resolution : NVARCHAR(200)
+  Year : NVARCHAR(10)
+}
+
+entity "ContactInfo" as Contact {
+  * Id : INT <<PK>>
+  --
+  * AcademicProgramId : INT <<FK>> <<UNIQUE>>
+  Email : NVARCHAR(200)
+  Phone : NVARCHAR(50)
+  Address : NVARCHAR(500)
+}
+
+entity "Accreditation" as Accred {
+  * Id : INT <<PK>>
+  --
+  * AcademicProgramId : INT <<FK>>
+  * Type : NVARCHAR(150)
+  * Entity : NVARCHAR(150)
+  Resolution : NVARCHAR(100)
+  Year : NVARCHAR(10)
+  Validity : NVARCHAR(20)
+}
+
+entity "OccupationalArea" as OccArea {
+  * Id : INT <<PK>>
+  --
+  * AcademicProgramId : INT <<FK>>
+  Description : NVARCHAR(MAX)
+}
+
+entity "LearningOutcome" as LearnOut {
+  * Id : INT <<PK>>
+  --
+  * AcademicProgramId : INT <<FK>>
+  Description : NVARCHAR(MAX)
+}
+
+' Relaciones Programas Académicos
+Faculty ||--o{ AcadProg : "tiene"
+Faculty ||--o{ ProgReq : "tiene"
+AcadProg ||--|| QualReg : "tiene"
+AcadProg ||--|| Contact : "tiene"
+AcadProg ||--o{ Accred : "tiene"
+AcadProg ||--o{ OccArea : "tiene"
+AcadProg ||--o{ LearnOut : "tiene"
+
+' ============================================
+' MÓDULO 5: EMPRESAS DESTACADAS
+' ============================================
+
+entity "AllyCompany" as AllyComp {
+  * Id : INT <<PK>>
+  --
+  * Name : NVARCHAR(200) <<UNIQUE>>
+  LogoUrl : NVARCHAR(500)
+  WebsiteUrl : NVARCHAR(500)
+  Description : NVARCHAR(500)
+}
+
+entity "FeaturedPeriod" as FeatPeriod {
+  * Id : INT <<PK>>
+  --
+  * Name : NVARCHAR(100) <<UNIQUE>>
+  StartDate : DATETIME2
+  EndDate : DATETIME2
+}
+
+entity "FeaturedPeriodTopCompany" as FeatTop {
+  * Id : INT <<PK>>
+  --
+  * FeaturedPeriodId : INT <<FK>> <<UNIQUE>>
+  * AllyCompanyId : INT <<FK>>
+}
+
+entity "FeaturedPeriodCompany" as FeatPeriodComp {
+  * Id : INT <<PK>>
+  --
+  * FeaturedPeriodId : INT <<FK>>
+  * AllyCompanyId : INT <<FK>>
+}
+
+' Relaciones Empresas Destacadas
+FeatPeriod ||--|| FeatTop : "tiene"
+AllyComp ||--|| FeatTop : "es"
+FeatPeriod }o--o{ AllyComp : "destaca\n(FeaturedPeriodCompany)"
+
+' ============================================
+' MÓDULO 6: CALENDARIO
+' ============================================
+
+entity "CalendarEvent" as CalEvent {
+  * Id : INT <<PK>>
+  --
+  * Title : NVARCHAR(200)
+  Description : NVARCHAR(MAX)
+  * StartDate : DATETIME2
+  EndDate : DATETIME2
+  * Type : INT
+  Location : NVARCHAR(200)
+}
+
+entity "AcademicDate" as AcadDate {
+  * Id : INT <<PK>>
+  --
+  * Title : NVARCHAR(200)
+  Description : NVARCHAR(MAX)
+  * Date : DATETIME2
+  * Type : INT
+}
+
+' ============================================
+' MÓDULO 7: RECURSOS EDUCATIVOS
+' ============================================
+
+entity "StepResource" as StepRes {
+  * Id : INT <<PK>>
+  --
+  * Title : NVARCHAR(150)
+  * FileUrl : NVARCHAR(500)
+  IconName : NVARCHAR(100)
+  * ResourceType : INT
+  * StepNumber : INT
+}
+
+entity "StepResourceDetail" as StepResDet {
+  * Id : INT <<PK>>
+  --
+  * StepResourceId : INT <<FK>> <<UNIQUE>>
+  Subtitle : NVARCHAR(200)
+  Description : NVARCHAR(2000)
+  Tips : NVARCHAR(1000)
+  Color : NVARCHAR(50)
+  Actions : NVARCHAR(1000)
+}
+
+entity "HeroImage" as HeroImg {
+  * Id : INT <<PK>>
+  --
+  * ImageUrl : NVARCHAR(500)
+  Title : NVARCHAR(200)
+  * Type : INT
+  * Order : INT
+}
+
+entity "TutorGuideResource" as TutorRes {
+  * Id : INT <<PK>>
+  --
+  * Title : NVARCHAR(200)
+  IconName : NVARCHAR(50)
+  FilePath : NVARCHAR(500)
+  VideoUrl : NVARCHAR(500)
+  * ResourceType : INT
+  * ColumnNumber : INT
+}
+
+entity "GedopracVideoResource" as GedVid {
+  * Id : INT <<PK>>
+  --
+  * Title : NVARCHAR(200)
+  Description : NVARCHAR(500)
+  * FileUrl : NVARCHAR(500)
+  ThumbnailUrl : NVARCHAR(500)
+  Duration : NVARCHAR(50)
+  * CardType : INT
+}
+
+entity "GedopracDocumentResource" as GedDoc {
+  * Id : INT <<PK>>
+  --
+  * Title : NVARCHAR(200)
+  Description : NVARCHAR(500)
+  * FileUrl : NVARCHAR(500)
+  * CardType : INT
+  * Category : INT
+}
+
+entity "PrePracticasVideoResource" as PreVid {
+  * Id : INT <<PK>>
+  --
+  * Title : NVARCHAR(200)
+  Description : NVARCHAR(500)
+  * VideoUrl : NVARCHAR(500)
+  ThumbnailUrl : NVARCHAR(500)
+  Duration : NVARCHAR(50)
+}
+
+entity "PrePracticasDocumentResource" as PreDoc {
+  * Id : INT <<PK>>
+  --
+  * Title : NVARCHAR(200)
+  Description : NVARCHAR(500)
+  * FileUrl : NVARCHAR(500)
+  * ResourceType : INT
+}
+
+entity "IntershipRegulation" as IntReg {
+  * Id : INT <<PK>>
+  --
+  * Title : NVARCHAR(200)
+  * IconName : NVARCHAR(100)
+  * FilePath : NVARCHAR(500)
+  * ColumnNumber : INT
+}
+
+' Relaciones Recursos
+StepRes ||--|| StepResDet : "tiene"
+
+' ============================================
+' MÓDULO 8: MODALIDADES
+' ============================================
+
+entity "Modality" as Modality {
+  * Id : INT <<PK>>
+  --
+  Title : NVARCHAR(200)
+  Duration : NVARCHAR(100)
+  Description : NVARCHAR(500)
+  Color : NVARCHAR(50)
+  IconName : NVARCHAR(100)
+  FullDescription : NVARCHAR(5000)
+  FilePath : NVARCHAR(500)
+  * Type : INT
+}
+
+entity "ModalityRequirement" as ModReq {
+  * Id : INT <<PK>>
+  --
+  * ModalityId : INT <<FK>>
+  Description : NVARCHAR(MAX)
+}
+
+' Relaciones Modalidades
+Modality ||--o{ ModReq : "tiene"
+
+' ============================================
+' MÓDULO 9: INFORMACIÓN GENERAL
+' ============================================
+
+entity "TeamMember" as Team {
+  * Id : INT <<PK>>
+  --
+  * Name : NVARCHAR(200)
+  * Role : NVARCHAR(200)
+  Description : NVARCHAR(1000)
+  ImageUrl : NVARCHAR(500)
+}
+
+entity "Statistic" as Stat {
+  * Id : INT <<PK>>
+  --
+  * Type : INT
+  * Key : NVARCHAR(100)
+  Value : NVARCHAR(MAX)
+  Label : NVARCHAR(200)
+}
+
+note right of Convocatoria
+  Índices:
+  - Status
+  - (Status, EndDate)
+end note
+
+note right of Resume
+  Índices:
+  - ConvocatoriaId
+  - (ConvocatoriaId, CreatedAt)
+end note
+
+note right of User
+  Índice único:
+  - Username
+end note
+
+note right of LoginLog
+  Índices:
+  - Timestamp
+  - (Username, Timestamp)
+end note
+
+note right of Stat
+  Índice único:
+  - (Type, Key)
+end note
+
+@enduml

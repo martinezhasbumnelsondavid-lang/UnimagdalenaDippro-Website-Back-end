@@ -1,5 +1,7 @@
-﻿using dippro_website_backEnd.Data;
+using dippro_website_backEnd.Data;
+using dippro_website_backEnd.DTOs;
 using dippro_website_backEnd.Models;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -9,278 +11,402 @@ namespace dippro_website_backEnd.Controllers
     [ApiController]
     public class StudentTestimonyController : ControllerBase
     {
-        private readonly SliderDbContext _context;
+        private readonly IStudentTestimonyService _testimonyService;
+        private readonly IStudentService _studentService;
+        private readonly IStudentTestimonyGalleryImageService _galleryImageService;
         private readonly IWebHostEnvironment _env;
 
-        public StudentTestimonyController(SliderDbContext context, IWebHostEnvironment env)
+        public StudentTestimonyController(
+            IStudentTestimonyService testimonyService,
+            IStudentService studentService,
+            IStudentTestimonyGalleryImageService galleryImageService,
+            IWebHostEnvironment env)
         {
-            _context = context;
+            _testimonyService = testimonyService;
+            _studentService = studentService;
+            _galleryImageService = galleryImageService;
             _env = env;
         }
         
         [HttpGet]
-        public async Task<ActionResult<IEnumerable<StudentTestimony>>> GetAll()
+        public async Task<ActionResult<IEnumerable<StudentTestimonyResponseDTO>>> GetAll()
         {
-            return await _context.StudentTestimonies.ToListAsync();
+            var testimonies = await _testimonyService.GetAllAsync();
+            return Ok(testimonies);
         }
         
-        [HttpGet("{id}")]
-        public async Task<ActionResult<StudentTestimony>> GetById(int id)
+        [HttpGet("{id:int}")]
+        public async Task<ActionResult<StudentTestimonyResponseDTO>> GetById(int id)
         {
-            var testimony = await _context.StudentTestimonies.FindAsync(id);
+            var testimony = await _testimonyService.GetByIdAsync(id);
             if (testimony == null) return NotFound();
-            return testimony;
+            return Ok(testimony);
         }
         
         // POST: api/StudentTestimonies (multipart/form-data)
         [HttpPost]
+        [Authorize(Roles = "SuperAdmin")]
         public async Task<ActionResult> Post(
-            [FromForm] string name,
-            [FromForm] string program,
-            [FromForm] string company,
-            [FromForm] string? location,
+            [FromForm] int studentId,
+            [FromForm] int programaRequeridoId,
+            [FromForm] int testimonyCompanyId,
             [FromForm] string? duration,
             [FromForm] string? shortText,
             [FromForm] string? fullText,
             [FromForm] string? achievements,
             [FromForm] string? recommendations,
-            [FromForm] string? linkedinUrl,
-            [FromForm] string? email,
-            [FromForm] string? companyWebsite,
             [FromForm] string? videoThumbnailUrl,
             [FromForm] string? videoUrl,
             [FromForm] IFormFile? profileImage,
             [FromForm] List<IFormFile>? galleryImages)
         {
-            string? profileImageUrl = null;
-            string? galleryPaths = null;
-            
-            if (profileImage != null)
+            try
             {
-                var uploadsFolder = Path.Combine(_env.WebRootPath, "uploads", "studentTestimonies");
-                if (!Directory.Exists(uploadsFolder))
-                    Directory.CreateDirectory(uploadsFolder);
-
-                var fileName = $"{Guid.NewGuid()}_{profileImage.FileName}";
-                var filePath = Path.Combine(uploadsFolder, fileName);
-
-                using (var stream = new FileStream(filePath, FileMode.Create))
-                    await profileImage.CopyToAsync(stream);
-
-                profileImageUrl = $"/uploads/studentTestimonies/{fileName}";
-            }
-            
-            if (galleryImages != null && galleryImages.Count > 0)
-            {
-                var uploadsFolder = Path.Combine(_env.WebRootPath, "uploads", "studentTestimoniesGallery");
-                if (!Directory.Exists(uploadsFolder))
-                    Directory.CreateDirectory(uploadsFolder);
-
-                var imageUrls = new List<string>();
-                foreach (var img in galleryImages)
+                string? profileImageUrl = null;
+                if (profileImage != null)
                 {
-                    var fileName = $"{Guid.NewGuid()}_{img.FileName}";
+                    var uploadsFolder = Path.Combine(_env.WebRootPath, "uploads", "studentTestimonies");
+                    if (!Directory.Exists(uploadsFolder))
+                        Directory.CreateDirectory(uploadsFolder);
+
+                    var fileName = $"{Guid.NewGuid()}_{profileImage.FileName}";
                     var filePath = Path.Combine(uploadsFolder, fileName);
 
                     using (var stream = new FileStream(filePath, FileMode.Create))
-                        await img.CopyToAsync(stream);
+                        await profileImage.CopyToAsync(stream);
 
-                    imageUrls.Add($"/uploads/studentTestimoniesGallery/{fileName}");
+                    profileImageUrl = $"/uploads/studentTestimonies/{fileName}";
+                    
+                    await _studentService.UpdateProfileImageAsync(studentId, profileImageUrl);
                 }
-
-                galleryPaths = string.Join(",", imageUrls);
-            }
-            
-            string? finalThumbnail = videoThumbnailUrl; // ✅ usa la miniatura enviada si existe
-
-            if (!string.IsNullOrEmpty(videoUrl))
-            {
-                string? videoId = null;
-
-                // Detectar el ID según el formato
-                if (videoUrl.Contains("watch?v="))
-                    videoId = videoUrl.Split("watch?v=").Last().Split('&').First();
-                else if (videoUrl.Contains("youtu.be/"))
-                    videoId = videoUrl.Split("youtu.be/").Last().Split('?').First();
-                else if (videoUrl.Contains("/embed/"))
-                    videoId = videoUrl.Split("/embed/").Last().Split('?').First();
-
-                if (!string.IsNullOrEmpty(videoId))
+                
+                var galleryImageDtos = new List<StudentTestimonyGalleryImageCreateDTO>();
+                if (galleryImages != null && galleryImages.Count > 0)
                 {
-                    // Normalizar la URL
-                    videoUrl = $"https://www.youtube.com/embed/{videoId}";
+                    var uploadsFolder = Path.Combine(_env.WebRootPath, "uploads", "studentTestimoniesGallery");
+                    if (!Directory.Exists(uploadsFolder))
+                        Directory.CreateDirectory(uploadsFolder);
 
-                    // Si no viene miniatura, generarla automáticamente
-                    if (string.IsNullOrEmpty(finalThumbnail))
-                        finalThumbnail = $"https://img.youtube.com/vi/{videoId}/maxresdefault.jpg";
+                    int order = 1;
+                    foreach (var img in galleryImages)
+                    {
+                        var fileName = $"{Guid.NewGuid()}_{img.FileName}";
+                        var filePath = Path.Combine(uploadsFolder, fileName);
+
+                        using (var stream = new FileStream(filePath, FileMode.Create))
+                            await img.CopyToAsync(stream);
+
+                        galleryImageDtos.Add(new StudentTestimonyGalleryImageCreateDTO
+                        {
+                            ImageUrl = $"/uploads/studentTestimoniesGallery/{fileName}",
+                            Order = order++
+                        });
+                    }
+                }
+                
+                var videoDtos = new List<StudentTestimonyVideoCreateDTO>();
+                if (!string.IsNullOrEmpty(videoUrl))
+                {
+                    videoDtos.Add(new StudentTestimonyVideoCreateDTO
+                    {
+                        VideoUrl = videoUrl,
+                        VideoThumbnailUrl = videoThumbnailUrl,
+                        Order = 1
+                    });
+                }
+                
+                var achievementDtos = ParseListString(achievements, "Achievements");
+                var recommendationDtos = ParseRecommendationsString(recommendations);
+                
+                var dto = new StudentTestimonyCreateDTO
+                {
+                    StudentId = studentId,
+                    ProgramaRequeridoId = programaRequeridoId,
+                    TestimonyCompanyId = testimonyCompanyId,
+                    Duration = duration,
+                    ShortText = shortText,
+                    FullText = fullText,
+                    Videos = videoDtos,
+                    GalleryImages = galleryImageDtos,
+                    Achievements = achievementDtos,
+                    Recommendations = recommendationDtos
+                };
+
+                var testimony = await _testimonyService.CreateAsync(dto);
+                return Ok(testimony);
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+        }
+
+        private List<StudentTestimonyAchievementCreateDTO> ParseListString(string? listString, string type)
+        {
+            var result = new List<StudentTestimonyAchievementCreateDTO>();
+            if (string.IsNullOrWhiteSpace(listString))
+                return result;
+
+            try
+            {
+                var items = System.Text.Json.JsonSerializer.Deserialize<List<string>>(listString);
+                if (items != null)
+                {
+                    int order = 1;
+                    foreach (var item in items)
+                    {
+                        if (!string.IsNullOrWhiteSpace(item))
+                        {
+                            result.Add(new StudentTestimonyAchievementCreateDTO
+                            {
+                                Description = item.Trim(),
+                                Order = order++
+                            });
+                        }
+                    }
                 }
             }
-            
-            var testimony = new StudentTestimony
+            catch
             {
-                Name = name,
-                Program = program,
-                Company = company,
-                Location = location,
-                Duration = duration,
-                ShortText = shortText,
-                FullText = fullText,
-                Achievements = achievements,
-                Recommendations = recommendations,
-                LinkedinUrl = linkedinUrl,
-                Email = email,
-                CompanyWebsite = companyWebsite,
-                ProfileImageUrl = profileImageUrl,
-                VideoUrl = videoUrl,
-                VideoThumbnailUrl = finalThumbnail,
-                GalleryImages = galleryPaths
-            };
-            
-            Console.WriteLine($"VideoURL: {videoUrl}");
-            Console.WriteLine($"Thumbnail: {finalThumbnail}");
+                var items = listString.Split(',', StringSplitOptions.RemoveEmptyEntries);
+                int order = 1;
+                foreach (var item in items)
+                {
+                    if (!string.IsNullOrWhiteSpace(item))
+                    {
+                        result.Add(new StudentTestimonyAchievementCreateDTO
+                        {
+                            Description = item.Trim(),
+                            Order = order++
+                        });
+                    }
+                }
+            }
 
-            _context.StudentTestimonies.Add(testimony);
-            await _context.SaveChangesAsync();
+            return result;
+        }
 
-            return Ok(testimony);
+        private List<StudentTestimonyRecommendationCreateDTO> ParseRecommendationsString(string? listString)
+        {
+            var result = new List<StudentTestimonyRecommendationCreateDTO>();
+            if (string.IsNullOrWhiteSpace(listString))
+                return result;
+
+            try
+            {
+                var items = System.Text.Json.JsonSerializer.Deserialize<List<string>>(listString);
+                if (items != null)
+                {
+                    int order = 1;
+                    foreach (var item in items)
+                    {
+                        if (!string.IsNullOrWhiteSpace(item))
+                        {
+                            result.Add(new StudentTestimonyRecommendationCreateDTO
+                            {
+                                Description = item.Trim(),
+                                Order = order++
+                            });
+                        }
+                    }
+                }
+            }
+            catch
+            {
+                var items = listString.Split(',', StringSplitOptions.RemoveEmptyEntries);
+                int order = 1;
+                foreach (var item in items)
+                {
+                    if (!string.IsNullOrWhiteSpace(item))
+                    {
+                        result.Add(new StudentTestimonyRecommendationCreateDTO
+                        {
+                            Description = item.Trim(),
+                            Order = order++
+                        });
+                    }
+                }
+            }
+
+            return result;
         }
 
         // PUT: api/StudentTestimonies/{id}
-        [HttpPut("{id}")]
+        [HttpPut("{id:int}")]
+        [Authorize(Roles = "SuperAdmin")]
         public async Task<IActionResult> Put(
             int id,
-            [FromForm] string name,
-            [FromForm] string program,
-            [FromForm] string company,
-            [FromForm] string? location,
+            [FromForm] int studentId,
+            [FromForm] int programaRequeridoId,
+            [FromForm] int testimonyCompanyId,
             [FromForm] string? duration,
             [FromForm] string? shortText,
             [FromForm] string? fullText,
             [FromForm] string? achievements,
             [FromForm] string? recommendations,
-            [FromForm] string? linkedinUrl,
-            [FromForm] string? email,
-            [FromForm] string? companyWebsite,
             [FromForm] string? videoUrl,
             [FromForm] string? videoThumbnailUrl,
             [FromForm] IFormFile? profileImage,
             [FromForm] List<IFormFile>? galleryImages)
         {
-            var testimony = await _context.StudentTestimonies.FindAsync(id);
-            if (testimony == null) return NotFound();
-
-            testimony.Name = name;
-            testimony.Program = program;
-            testimony.Company = company;
-            testimony.Location = location;
-            testimony.Duration = duration;
-            testimony.ShortText = shortText;
-            testimony.FullText = fullText;
-            testimony.Achievements = achievements;
-            testimony.Recommendations = recommendations;
-            testimony.LinkedinUrl = linkedinUrl;
-            testimony.Email = email;
-            testimony.CompanyWebsite = companyWebsite;
-            
-            if (profileImage != null)
+            try
             {
-                if (!string.IsNullOrEmpty(testimony.ProfileImageUrl))
+                if (profileImage != null)
                 {
-                    var oldPath = Path.Combine(_env.WebRootPath, testimony.ProfileImageUrl.TrimStart('/'));
-                    if (System.IO.File.Exists(oldPath))
-                        System.IO.File.Delete(oldPath);
-                }
+                    var student = await _studentService.GetByIdAsync(studentId);
+                    if (student == null)
+                        return NotFound(new { message = "Estudiante no encontrado" });
+                    
+                    if (!string.IsNullOrEmpty(student.ProfileImageUrl))
+                    {
+                        var oldPath = Path.Combine(_env.WebRootPath, student.ProfileImageUrl.TrimStart('/'));
+                        if (System.IO.File.Exists(oldPath))
+                            System.IO.File.Delete(oldPath);
+                    }
 
-                var uploadsFolder = Path.Combine(_env.WebRootPath, "uploads", "studentTestimonies");
-                if (!Directory.Exists(uploadsFolder))
-                    Directory.CreateDirectory(uploadsFolder);
+                    var uploadsFolder = Path.Combine(_env.WebRootPath, "uploads", "studentTestimonies");
+                    if (!Directory.Exists(uploadsFolder))
+                        Directory.CreateDirectory(uploadsFolder);
 
-                var fileName = $"{Guid.NewGuid()}_{profileImage.FileName}";
-                var filePath = Path.Combine(uploadsFolder, fileName);
-
-                using (var stream = new FileStream(filePath, FileMode.Create))
-                    await profileImage.CopyToAsync(stream);
-
-                testimony.ProfileImageUrl = $"/uploads/studentTestimonies/{fileName}";
-            }
-            
-            if (galleryImages != null && galleryImages.Count > 0)
-            {
-                var uploadsFolder = Path.Combine(_env.WebRootPath, "uploads", "studentTestimoniesGallery");
-                if (!Directory.Exists(uploadsFolder))
-                    Directory.CreateDirectory(uploadsFolder);
-
-                var imageUrls = new List<string>();
-                foreach (var img in galleryImages)
-                {
-                    var fileName = $"{Guid.NewGuid()}_{img.FileName}";
+                    var fileName = $"{Guid.NewGuid()}_{profileImage.FileName}";
                     var filePath = Path.Combine(uploadsFolder, fileName);
 
                     using (var stream = new FileStream(filePath, FileMode.Create))
-                        await img.CopyToAsync(stream);
+                        await profileImage.CopyToAsync(stream);
 
-                    imageUrls.Add($"/uploads/studentTestimoniesGallery/{fileName}");
+                    var profileImageUrl = $"/uploads/studentTestimonies/{fileName}";
+                    await _studentService.UpdateProfileImageAsync(studentId, profileImageUrl);
                 }
+                
+                var galleryImageDtos = new List<StudentTestimonyGalleryImageCreateDTO>();
+                
+                // Si se suben nuevas imágenes, se eliminarán las antiguas (físicamente) y se reemplazarán por las nuevas
+                if (galleryImages != null && galleryImages.Count > 0)
+                {
+                    var existingGalleryImages = await _galleryImageService.GetAllByTestimonyIdAsync(id);
+                    foreach (var existingImage in existingGalleryImages)
+                    {
+                        // Eliminar archivo físico
+                        if (!string.IsNullOrEmpty(existingImage.ImageUrl))
+                        {
+                            var filePath = Path.Combine(_env.WebRootPath, existingImage.ImageUrl.TrimStart('/'));
+                            if (System.IO.File.Exists(filePath))
+                            {
+                                try
+                                {
+                                    System.IO.File.Delete(filePath);
+                                }
+                                catch
+                                {
+                                    // Log error pero continuar
+                                }
+                            }
+                        }
+                    }
+                    
+                    var uploadsFolder = Path.Combine(_env.WebRootPath, "uploads", "studentTestimoniesGallery");
+                    if (!Directory.Exists(uploadsFolder))
+                        Directory.CreateDirectory(uploadsFolder);
 
-                testimony.GalleryImages = string.Join(",", imageUrls);
+                    int order = 1;
+                    foreach (var img in galleryImages)
+                    {
+                        var fileName = $"{Guid.NewGuid()}_{img.FileName}";
+                        var filePath = Path.Combine(uploadsFolder, fileName);
+
+                        using (var stream = new FileStream(filePath, FileMode.Create))
+                            await img.CopyToAsync(stream);
+
+                        galleryImageDtos.Add(new StudentTestimonyGalleryImageCreateDTO
+                        {
+                            ImageUrl = $"/uploads/studentTestimoniesGallery/{fileName}",
+                            Order = order++
+                        });
+                    }
+                }
+                // Si no se suben nuevas imágenes, mantener las existentes
+                else
+                {
+                    var existingGalleryImages = await _galleryImageService.GetAllByTestimonyIdAsync(id);
+                    foreach (var existingImage in existingGalleryImages)
+                    {
+                        galleryImageDtos.Add(new StudentTestimonyGalleryImageCreateDTO
+                        {
+                            ImageUrl = existingImage.ImageUrl,
+                            Order = existingImage.Order
+                        });
+                    }
+                }
+                
+                var videoDtos = new List<StudentTestimonyVideoCreateDTO>();
+                if (!string.IsNullOrEmpty(videoUrl))
+                {
+                    videoDtos.Add(new StudentTestimonyVideoCreateDTO
+                    {
+                        VideoUrl = videoUrl,
+                        VideoThumbnailUrl = videoThumbnailUrl,
+                        Order = 1
+                    });
+                }
+                
+                var achievementDtos = ParseListString(achievements, "Achievements");
+                var recommendationDtos = ParseRecommendationsString(recommendations);
+                
+                var dto = new StudentTestimonyUpdateDTO
+                {
+                    StudentId = studentId,
+                    ProgramaRequeridoId = programaRequeridoId,
+                    TestimonyCompanyId = testimonyCompanyId,
+                    Duration = duration,
+                    ShortText = shortText,
+                    FullText = fullText,
+                    Videos = videoDtos,
+                    GalleryImages = galleryImageDtos,
+                    Achievements = achievementDtos,
+                    Recommendations = recommendationDtos
+                };
+
+                var testimony = await _testimonyService.UpdateAsync(id, dto);
+                return Ok(testimony);
             }
-
-            if (!string.IsNullOrEmpty(videoUrl))
+            catch (Exception ex)
             {
-                string? normalizedVideoUrl = videoUrl;
-                string? finalThumbnail = videoThumbnailUrl;
-
-                if (videoUrl.Contains("watch?v="))
-                {
-                    var videoId = videoUrl.Split("watch?v=").Last().Split('&').First();
-                    normalizedVideoUrl = $"https://www.youtube.com/embed/{videoId}";
-                    if (string.IsNullOrEmpty(finalThumbnail))
-                        finalThumbnail = $"https://img.youtube.com/vi/{videoId}/hqdefault.jpg";
-                }
-                else if (videoUrl.Contains("youtu.be/"))
-                {
-                    var videoId = videoUrl.Split("youtu.be/").Last().Split('?').First();
-                    normalizedVideoUrl = $"https://www.youtube.com/embed/{videoId}";
-                    if (string.IsNullOrEmpty(finalThumbnail))
-                        finalThumbnail = $"https://img.youtube.com/vi/{videoId}/hqdefault.jpg";
-                }
-
-                testimony.VideoUrl = normalizedVideoUrl;
-                testimony.VideoThumbnailUrl = finalThumbnail;
+                if (ex.Message.Contains("no encontrado") || ex.Message.Contains("no existe"))
+                    return NotFound(new { message = ex.Message });
+                return BadRequest(new { message = ex.Message });
             }
-
-            await _context.SaveChangesAsync();
-            return NoContent();
         }
         
-        [HttpDelete("{id}")]
+        [HttpDelete("{id:int}")]
+        [Authorize(Roles = "SuperAdmin")]
         public async Task<IActionResult> Delete(int id)
         {
-            var testimony = await _context.StudentTestimonies.FindAsync(id);
-            if (testimony == null) return NotFound();
-            
-            if (!string.IsNullOrEmpty(testimony.ProfileImageUrl))
+            try
             {
-                var path = Path.Combine(_env.WebRootPath, testimony.ProfileImageUrl.TrimStart('/'));
-                if (System.IO.File.Exists(path))
-                    System.IO.File.Delete(path);
-            }
-            
-            if (!string.IsNullOrEmpty(testimony.GalleryImages))
-            {
-                var imagePaths = testimony.GalleryImages.Split(",");
-                foreach (var img in imagePaths)
+                var testimony = await _testimonyService.GetByIdAsync(id);
+                if (testimony == null)
+                    return NotFound(new { message = "Testimonio no encontrado" });
+                
+                if (testimony.GalleryImages != null && testimony.GalleryImages.Any())
                 {
-                    var path = Path.Combine(_env.WebRootPath, img.TrimStart('/'));
-                    if (System.IO.File.Exists(path))
-                        System.IO.File.Delete(path);
+                    foreach (var galleryImage in testimony.GalleryImages)
+                    {
+                        var path = Path.Combine(_env.WebRootPath, galleryImage.ImageUrl.TrimStart('/'));
+                        if (System.IO.File.Exists(path))
+                            System.IO.File.Delete(path);
+                    }
                 }
+
+                var result = await _testimonyService.DeleteAsync(id);
+                if (!result)
+                    return NotFound(new { message = "Testimonio no encontrado" });
+
+                return NoContent();
             }
-
-            _context.StudentTestimonies.Remove(testimony);
-            await _context.SaveChangesAsync();
-
-            return NoContent();
+            catch (Exception ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
         }
     }
 }

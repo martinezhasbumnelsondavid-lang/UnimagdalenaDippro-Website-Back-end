@@ -1,6 +1,8 @@
-﻿using Microsoft.AspNetCore.Mvc;
-using dippro_website_backEnd.Data;
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using dippro_website_backEnd.DTOs;
 using dippro_website_backEnd.Models;
+using dippro_website_backEnd.Services.Interfaces;
 
 namespace dippro_website_backEnd.Controllers
 {
@@ -8,118 +10,63 @@ namespace dippro_website_backEnd.Controllers
     [ApiController]
     public class ProfessionalPracticeModalityController : ControllerBase
     {
-        private readonly SliderDbContext _context;
-        private readonly IWebHostEnvironment _env;
-        
-        public ProfessionalPracticeModalityController(SliderDbContext context, IWebHostEnvironment env)
+        private readonly IModalityService _modalityService;
+
+        public ProfessionalPracticeModalityController(IModalityService modalityService)
         {
-            _context = context;
-            _env = env;
+            _modalityService = modalityService;
         }
-        
-        // GET: api/professionalPracticeModality
+
+        // GET: api/ProfessionalPracticeModality
         [HttpGet]
-        public IActionResult GetAll()
+        public async Task<IActionResult> GetAll()
         {
-            var modalities = _context.ProfessionalPracticeModalities.ToList();
-            return Ok(modalities);
+            var result = await _modalityService.GetByTypeAsync(ModalityType.ProfessionalPractice);
+            return Ok(result);
         }
-        
-        // GET: api/professionalPracticeModality/{id}
+
+        // GET: api/ProfessionalPracticeModality/{id}
         [HttpGet("{id}")]
-        public IActionResult GetById(int id)
+        public async Task<IActionResult> GetById(int id)
         {
-            var modality = _context.ProfessionalPracticeModalities.Find(id);
+            var modality = await _modalityService.GetByIdAsync(id);
             if (modality == null)
                 return NotFound();
 
             return Ok(modality);
         }
-        
+
+        // POST: api/ProfessionalPracticeModality
         [HttpPost]
-        public async Task<IActionResult> Create([FromForm] ProfessionalPracticeModality modality, IFormFile? file)
+        [Authorize(Roles = "SuperAdmin")]
+        public async Task<IActionResult> Create([FromForm] ModalityCreateDTO dto, IFormFile? file)
         {
-            if (file != null)
-            {
-                var uploadsFolder = Path.Combine(_env.WebRootPath, "uploads/ProfessionalPracticeModalities");
-                if (!Directory.Exists(uploadsFolder))
-                    Directory.CreateDirectory(uploadsFolder);
-
-                var fileName = $"{Guid.NewGuid()}_{file.FileName}";
-                var filePath = Path.Combine(uploadsFolder, fileName);
-                using (var stream = new FileStream(filePath, FileMode.Create))
-                {
-                    await file.CopyToAsync(stream);
-                }
-
-                modality.FilePath = $"/uploads/ProfessionalPracticeModalities/{fileName}";
-            }
-
-            _context.ProfessionalPracticeModalities.Add(modality);
-            await _context.SaveChangesAsync();
-
-            return Ok(modality);
+            dto.Type = ModalityType.ProfessionalPractice;
+            var created = await _modalityService.CreateAsync(dto, file);
+            return Ok(created);
         }
-        
+
+        // PUT: api/ProfessionalPracticeModality/{id}
         [HttpPut("{id}")]
-        public async Task<IActionResult> Update(int id, [FromForm] ProfessionalPracticeModality updated, IFormFile? file)
+        [Authorize(Roles = "SuperAdmin")]
+        public async Task<IActionResult> Update(int id, [FromForm] ModalityUpdateDTO dto, IFormFile? file)
         {
-            var modality = _context.ProfessionalPracticeModalities.Find(id);
-            if (modality == null)
+            dto.Type = ModalityType.ProfessionalPractice;
+            var updated = await _modalityService.UpdateAsync(id, dto, file);
+            if (updated == null)
                 return NotFound();
 
-            modality.Title = updated.Title;
-            modality.Duration = updated.Duration;
-            modality.Description = updated.Description;
-            modality.Requirements = updated.Requirements;
-            modality.Color = updated.Color;
-            modality.IconName = updated.IconName;
-            modality.FullDescription = updated.FullDescription;
-
-            if (file != null)
-            {
-                // Eliminar archivo anterior si existe
-                if (!string.IsNullOrEmpty(modality.FilePath))
-                {
-                    var oldPath = Path.Combine(_env.WebRootPath, modality.FilePath.TrimStart('/'));
-                    if (System.IO.File.Exists(oldPath))
-                        System.IO.File.Delete(oldPath);
-                }
-
-                var uploadsFolder = Path.Combine(_env.WebRootPath, "uploads/ProfessionalPracticeModalities");
-                if (!Directory.Exists(uploadsFolder))
-                    Directory.CreateDirectory(uploadsFolder);
-
-                var fileName = $"{Guid.NewGuid()}_{file.FileName}";
-                var filePath = Path.Combine(uploadsFolder, fileName);
-                using (var stream = new FileStream(filePath, FileMode.Create))
-                {
-                    await file.CopyToAsync(stream);
-                }
-
-                modality.FilePath = $"/uploads/ProfessionalPracticeModalities/{fileName}";
-            }
-
-            await _context.SaveChangesAsync();
-            return Ok(modality);
+            return Ok(updated);
         }
-        
+
+        // DELETE: api/ProfessionalPracticeModality/{id}
         [HttpDelete("{id}")]
-        public IActionResult Delete(int id)
+        [Authorize(Roles = "SuperAdmin")]
+        public async Task<IActionResult> Delete(int id)
         {
-            var modality = _context.ProfessionalPracticeModalities.Find(id);
-            if (modality == null)
+            var deleted = await _modalityService.DeleteAsync(id);
+            if (!deleted)
                 return NotFound();
-
-            if (!string.IsNullOrEmpty(modality.FilePath))
-            {
-                var filePath = Path.Combine(_env.WebRootPath, modality.FilePath.TrimStart('/'));
-                if (System.IO.File.Exists(filePath))
-                    System.IO.File.Delete(filePath);
-            }
-
-            _context.ProfessionalPracticeModalities.Remove(modality);
-            _context.SaveChanges();
 
             return NoContent();
         }

@@ -1,7 +1,8 @@
-﻿using Microsoft.AspNetCore.Mvc;
-using dippro_website_backEnd.Data;
-using dippro_website_backEnd.Models;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 using dippro_website_backEnd.DTOs;
+using dippro_website_backEnd.Models;
+using dippro_website_backEnd.Services.Interfaces;
 
 namespace dippro_website_backEnd.Controllers
 {
@@ -9,167 +10,69 @@ namespace dippro_website_backEnd.Controllers
     [ApiController]
     public class ModalityController : ControllerBase
     {
-        private readonly SliderDbContext _context;
-        private readonly IWebHostEnvironment _env;
+        private readonly IModalityService _modalityService;
 
-        public ModalityController(SliderDbContext context, IWebHostEnvironment env)
+        public ModalityController(IModalityService modalityService)
         {
-            _context = context;
-            _env = env;
+            _modalityService = modalityService;
         }
 
-        // ✅ GET: api/modality
-        [HttpGet]
-        public IActionResult GetAll()
+        // GET: api/Modality/companies
+        [HttpGet("companies")]
+        public async Task<IActionResult> GetCompaniesModalities()
         {
-            var modalities = _context.Modalities.ToList();
-
-            var dtoList = modalities.Select(m => new ModalityDTO
-            {
-                IdDto = m.Id,
-                TitleDto = m.Title,
-                DurationDto = m.Duration,
-                DescriptionDto = m.Description,
-                RequirementsDto = m.Requirements,
-                ColorDto = m.Color,
-                IconNameDto = m.IconName,
-                FullDescriptionDto = m.FullDescription,
-                FilePathDto = m.FilePath
-            }).ToList();
-
-            return Ok(dtoList);
+            var result = await _modalityService.GetByTypeAsync(ModalityType.Companies);
+            return Ok(result);
         }
 
-        // ✅ GET: api/modality/{id}
+        // GET: api/Modality/professional-practice
+        [HttpGet("professional-practice")]
+        public async Task<IActionResult> GetProfessionalPracticeModalities()
+        {
+            var result = await _modalityService.GetByTypeAsync(ModalityType.ProfessionalPractice);
+            return Ok(result);
+        }
+
+        // GET: api/Modality/{id}
         [HttpGet("{id}")]
-        public IActionResult GetById(int id)
+        public async Task<IActionResult> GetById(int id)
         {
-            var m = _context.Modalities.Find(id);
-            if (m == null)
+            var modality = await _modalityService.GetByIdAsync(id);
+            if (modality == null)
                 return NotFound();
 
-            var dto = new ModalityDTO
-            {
-                IdDto = m.Id,
-                TitleDto = m.Title,
-                DurationDto = m.Duration,
-                DescriptionDto = m.Description,
-                RequirementsDto = m.Requirements,
-                ColorDto = m.Color,
-                IconNameDto = m.IconName,
-                FullDescriptionDto = m.FullDescription,
-                FilePathDto = m.FilePath
-            };
-
-            return Ok(dto);
+            return Ok(modality);
         }
 
-        // ✅ POST: api/modality
+        // POST: api/Modality
         [HttpPost]
-        public async Task<IActionResult> Create([FromForm] ModalityDTO dto, IFormFile? file)
+        [Authorize(Roles = "SuperAdmin")]
+        public async Task<IActionResult> Create([FromForm] ModalityCreateDTO dto, IFormFile? file)
         {
-            var modality = new Modality
-            {
-                Title = dto.TitleDto,
-                Duration = dto.DurationDto,
-                Description = dto.DescriptionDto,
-                Requirements = dto.RequirementsDto,
-                Color = dto.ColorDto,
-                IconName = dto.IconNameDto,
-                FullDescription = dto.FullDescriptionDto
-            };
-
-            if (file != null)
-            {
-                var uploadsFolder = Path.Combine(_env.WebRootPath, "uploads/modalities");
-                if (!Directory.Exists(uploadsFolder))
-                    Directory.CreateDirectory(uploadsFolder);
-
-                var fileName = $"{Guid.NewGuid()}_{file.FileName}";
-                var filePath = Path.Combine(uploadsFolder, fileName);
-
-                using (var stream = new FileStream(filePath, FileMode.Create))
-                {
-                    await file.CopyToAsync(stream);
-                }
-
-                modality.FilePath = $"/uploads/modalities/{fileName}";
-            }
-
-            _context.Modalities.Add(modality);
-            await _context.SaveChangesAsync();
-
-            dto.IdDto = modality.Id;
-            dto.FilePathDto = modality.FilePath;
-
-            return Ok(dto);
+            var created = await _modalityService.CreateAsync(dto, file);
+            return Ok(created);
         }
 
-        // ✅ PUT: api/modality/{id}
+        // PUT: api/Modality/{id}
         [HttpPut("{id}")]
-        public async Task<IActionResult> Update(int id, [FromForm] ModalityDTO dto, IFormFile? file)
+        [Authorize(Roles = "SuperAdmin")]
+        public async Task<IActionResult> Update(int id, [FromForm] ModalityUpdateDTO dto, IFormFile? file)
         {
-            var modality = _context.Modalities.Find(id);
-            if (modality == null)
+            var updated = await _modalityService.UpdateAsync(id, dto, file);
+            if (updated == null)
                 return NotFound();
 
-            modality.Title = dto.TitleDto;
-            modality.Duration = dto.DurationDto;
-            modality.Description = dto.DescriptionDto;
-            modality.Requirements = dto.RequirementsDto;
-            modality.Color = dto.ColorDto;
-            modality.IconName = dto.IconNameDto;
-            modality.FullDescription = dto.FullDescriptionDto;
-
-            if (file != null)
-            {
-                // Eliminar archivo anterior si existe
-                if (!string.IsNullOrEmpty(modality.FilePath))
-                {
-                    var oldPath = Path.Combine(_env.WebRootPath, modality.FilePath.TrimStart('/'));
-                    if (System.IO.File.Exists(oldPath))
-                        System.IO.File.Delete(oldPath);
-                }
-
-                var uploadsFolder = Path.Combine(_env.WebRootPath, "uploads/modalities");
-                if (!Directory.Exists(uploadsFolder))
-                    Directory.CreateDirectory(uploadsFolder);
-
-                var fileName = $"{Guid.NewGuid()}_{file.FileName}";
-                var filePath = Path.Combine(uploadsFolder, fileName);
-
-                using (var stream = new FileStream(filePath, FileMode.Create))
-                {
-                    await file.CopyToAsync(stream);
-                }
-
-                modality.FilePath = $"/uploads/modalities/{fileName}";
-            }
-
-            await _context.SaveChangesAsync();
-
-            dto.FilePathDto = modality.FilePath;
-
-            return Ok(dto);
+            return Ok(updated);
         }
 
-        // ✅ DELETE: api/modality/{id}
+        // DELETE: api/Modality/{id}
         [HttpDelete("{id}")]
-        public IActionResult Delete(int id)
+        [Authorize(Roles = "SuperAdmin")]
+        public async Task<IActionResult> Delete(int id)
         {
-            var modality = _context.Modalities.Find(id);
-            if (modality == null)
+            var deleted = await _modalityService.DeleteAsync(id);
+            if (!deleted)
                 return NotFound();
-
-            if (!string.IsNullOrEmpty(modality.FilePath))
-            {
-                var filePath = Path.Combine(_env.WebRootPath, modality.FilePath.TrimStart('/'));
-                if (System.IO.File.Exists(filePath))
-                    System.IO.File.Delete(filePath);
-            }
-
-            _context.Modalities.Remove(modality);
-            _context.SaveChanges();
 
             return NoContent();
         }

@@ -1,112 +1,99 @@
-﻿using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
-using dippro_website_backEnd.Data;
-using dippro_website_backEnd.Models;
-using System.Collections.Generic;
-using System.Threading.Tasks;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using dippro_website_backEnd.DTOs;
 
-namespace dippro_website_backEnd.Controllers
+namespace dippro_website_backEnd.Controllers.Convocatorias
 {
-    [Route("api/[controller]")]
     [ApiController]
+    [Route("api/[controller]")]
     public class ConvocatoriasController : ControllerBase
     {
-        private readonly SliderDbContext _context;
+        private readonly IConvocatoriaService _service;
 
-        public ConvocatoriasController(SliderDbContext context)
+        public ConvocatoriasController(IConvocatoriaService service)
         {
-            _context = context;
+            _service = service;
         }
-        
-        // GET: api/convocatorias
+
+        // GET: api/Convocatorias
         [HttpGet]
-        public async Task<ActionResult<IEnumerable<Convocatoria>>> GetConvocatorias()
+        public async Task<IActionResult> GetAll()
         {
-            return await _context.Convocatorias.ToListAsync();
+            var convocatorias = await _service.GetAllAsync();
+            return Ok(convocatorias);
         }
-        
-        // GET: api/convocatorias/getById/{id}
-        [HttpGet("getbyid/{id}")]
-        public async Task<ActionResult<Convocatoria>> GetConvocatoria(int id)
+
+        // GET: api/Convocatorias/{id}
+        [HttpGet("{id:int}")]
+        public async Task<IActionResult> GetById(int id)
         {
-            if (_context.Convocatorias == null)
-            {
-                return NotFound();
-            }
-            var convocatoria = await _context.Convocatorias.FindAsync(id);
-
-            if (convocatoria == null)
-            {
-                return NotFound();
-            }
-
-            return convocatoria;
+            var convocatoria = await _service.GetByIdAsync(id);
+            return convocatoria == null ? NotFound() : Ok(convocatoria);
         }
-        
-        // POST: api/convocatorias/create
+
+        // POST: api/Convocatorias/create
         [HttpPost("create")]
-        public async Task<ActionResult<Convocatoria>> PostConvocatoria(Convocatoria convocatoria)
+        [Authorize(Roles = "SuperAdmin")]
+        public async Task<IActionResult> Create([FromBody] ConvocatoriaCreateDTO dto)
         {
-            if (_context.Convocatorias == null)
-            {
-                return Problem("Entity set 'SliderDbContext.Convocatorias' is null.");
-            }
-            
-            convocatoria.Id = 0; 
-            _context.Convocatorias.Add(convocatoria);
-            await _context.SaveChangesAsync();
-
-            return CreatedAtAction(nameof(GetConvocatoria), new { id = convocatoria.Id }, convocatoria);
-        }
-        
-        // PUT: api/convocatorias/update/{id}
-        [HttpPut("update/{id}")]
-        public async Task<IActionResult> PutConvocatoria(int id, Convocatoria convocatoria)
-        {
-            if (id != convocatoria.Id)
-            {
-                return BadRequest();
-            }
-
-            _context.Entry(convocatoria).State = EntityState.Modified;
+            if (!ModelState.IsValid)
+                return BadRequest(ModelState);
 
             try
             {
-                await _context.SaveChangesAsync();
+                var convocatoria = await _service.CreateAsync(dto);
+                return CreatedAtAction(nameof(GetById), new { id = convocatoria.Id }, convocatoria);
             }
-            catch (DbUpdateConcurrencyException)
+            catch (Exception ex)
             {
-                if (!_context.Convocatorias.Any(e => e.Id == id))
-                {
-                    return NotFound();
-                }
-                else
-                {
-                    throw;
-                }
+                return BadRequest(new { message = ex.Message });
             }
-
-            return NoContent();
         }
-        
-        // DELETE: api/convocatorias/delete/{id}
-        [HttpDelete("delete/{id}")]
-        public async Task<IActionResult> DeleteConvocatoria(int id)
+
+        // PUT: api/Convocatorias/update/{id}
+        [HttpPut("update/{id:int}")]
+        [Authorize(Roles = "SuperAdmin")]
+        public async Task<IActionResult> Update(int id, [FromBody] ConvocatoriaUpdateDTO dto)
         {
-            if (_context.Convocatorias == null)
-            {
-                return NotFound();
-            }
-            var convocatoria = await _context.Convocatorias.FindAsync(id);
-            if (convocatoria == null)
-            {
-                return NotFound();
-            }
+            if (!ModelState.IsValid)
+                return BadRequest(ModelState);
 
-            _context.Convocatorias.Remove(convocatoria);
-            await _context.SaveChangesAsync();
+            try
+            {
+                var convocatoria = await _service.UpdateAsync(id, dto);
+                return Ok(convocatoria);
+            }
+            catch (Exception ex)
+            {
+                return NotFound(new { message = ex.Message });
+            }
+        }
 
-            return NoContent();
+        // DELETE: api/Convocatorias/delete/{id}
+        [HttpDelete("delete/{id:int}")]
+        public async Task<IActionResult> Delete(int id)
+        {
+            var deleted = await _service.DeleteAsync(id);
+            return deleted ? NoContent() : NotFound();
+        }
+
+        // POST: api/Convocatorias/update-expired
+        [HttpPost("update-expired")]
+        [Authorize(Roles = "SuperAdmin")]
+        public async Task<IActionResult> UpdateExpiredConvocatorias()
+        {
+            try
+            {
+                var updatedCount = await _service.UpdateExpiredConvocatoriasAsync();
+                return Ok(new { 
+                    message = $"Se actualizaron {updatedCount} convocatoria(s) a estado 'Cerrada'.",
+                    updatedCount = updatedCount
+                });
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
         }
     }
 }

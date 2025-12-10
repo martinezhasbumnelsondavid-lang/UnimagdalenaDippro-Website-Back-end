@@ -8,11 +8,17 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="AutoMapper" Version="12.0.1" />
+    <PackageReference Include="AutoMapper.Extensions.Microsoft.DependencyInjection" Version="12.0.1" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="9.0.10" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Tools" Version="9.0.10">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="9.0.0" />
+    <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.2.1" />
+    <PackageReference Include="AspNetCoreRateLimit" Version="5.0.0" />
+    <PackageReference Include="BCrypt.Net-Next" Version="4.0.3" />
   </ItemGroup>
 
   <ItemGroup>
@@ -23,6 +29,9 @@
     <Folder Include="Dtos\for-students\pre-practicas\" />
     <Folder Include="wwwroot\uploads\featured-top\" />
     <Folder Include="wwwroot\uploads\featured\" />
+    <Folder Include="wwwroot\uploads\slider\" />
+    <Folder Include="wwwroot\uploads\studentTestimoniesGallery\" />
+    <Folder Include="wwwroot\uploads\studentTestimonies\" />
     <Folder Include="wwwroot\uploads\team\" />
   </ItemGroup>
 
