@@ -1,17 +1,17 @@
 {
   "format": 1,
   "restore": {
-    "C:\\Users\\nelsonmartinezdh\\Desktop\\Practicing\\dippro-website\\dippro-website-backEnd\\dippro-website-backEnd.csproj": {}
+    "C:\\Users\\nelsonmartinezdh\\Desktop\\DIPPRO WEBSITE\\UnimagdalenaDippro-Website-Back-end\\dippro-website-backEnd.csproj": {}
   },
   "projects": {
-    "C:\\Users\\nelsonmartinezdh\\Desktop\\Practicing\\dippro-website\\dippro-website-backEnd\\dippro-website-backEnd.csproj": {
+    "C:\\Users\\nelsonmartinezdh\\Desktop\\DIPPRO WEBSITE\\UnimagdalenaDippro-Website-Back-end\\dippro-website-backEnd.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "C:\\Users\\nelsonmartinezdh\\Desktop\\Practicing\\dippro-website\\dippro-website-backEnd\\dippro-website-backEnd.csproj",
+        "projectUniqueName": "C:\\Users\\nelsonmartinezdh\\Desktop\\DIPPRO WEBSITE\\UnimagdalenaDippro-Website-Back-end\\dippro-website-backEnd.csproj",
         "projectName": "dippro-website-backEnd",
-        "projectPath": "C:\\Users\\nelsonmartinezdh\\Desktop\\Practicing\\dippro-website\\dippro-website-backEnd\\dippro-website-backEnd.csproj",
+        "projectPath": "C:\\Users\\nelsonmartinezdh\\Desktop\\DIPPRO WEBSITE\\UnimagdalenaDippro-Website-Back-end\\dippro-website-backEnd.csproj",
         "packagesPath": "C:\\Users\\nelsonmartinezdh\\.nuget\\packages\\",
-        "outputPath": "C:\\Users\\nelsonmartinezdh\\Desktop\\Practicing\\dippro-website\\dippro-website-backEnd\\obj\\",
+        "outputPath": "C:\\Users\\nelsonmartinezdh\\Desktop\\DIPPRO WEBSITE\\UnimagdalenaDippro-Website-Back-end\\obj\\",
         "projectStyle": "PackageReference",
         "fallbackFolders": [
           "C:\\Program Files (x86)\\Microsoft Visual Studio\\Shared\\NuGetPackages"

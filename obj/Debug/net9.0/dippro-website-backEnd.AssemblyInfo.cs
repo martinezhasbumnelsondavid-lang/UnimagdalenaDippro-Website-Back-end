@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("dippro-website-backEnd")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+8d94695e94d9e6f97340a2352646c3e2f99bf3f6")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+5712bb3598ec073e5227f74f91a62c53fb9fb1ee")]
 [assembly: System.Reflection.AssemblyProductAttribute("dippro-website-backEnd")]
 [assembly: System.Reflection.AssemblyTitleAttribute("dippro-website-backEnd")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
